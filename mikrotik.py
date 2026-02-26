@@ -470,4 +470,4 @@ async def view_export(request):
     finally:
         mk.close()
 
-app.run(host="0.0.0.0", port=8728, single_process=True)
+app.run(host="::", port=8728, single_process=True)
