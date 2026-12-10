@@ -1,0 +1,26 @@
+apiVersion: skaffold/v4beta11
+kind: Config
+metadata:
+  name: mikrotik-exporter
+build:
+  platforms:
+    - linux/amd64
+  local:
+    push: true
+    useDockerCLI: true
+    useBuildkit: true
+  tagPolicy:
+    inputDigest: {}
+  artifacts:
+    - image: mikrotik-exporter
+      docker:
+        dockerfile: Dockerfile
+        cliFlags:
+          - --output=type=image,oci-mediatypes=true
+          - --provenance=false
+          - --sbom=false
+manifests:
+  rawYaml:
+    - deploy/deployment.yaml
+deploy:
+  kubectl: {}

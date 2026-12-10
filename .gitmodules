@@ -1,3 +1,0 @@
-[submodule "aio_api_ros"]
-	path = aio_api_ros
-	url = https://github.com/laurivosandi/aio_api_ros.git

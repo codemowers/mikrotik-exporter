@@ -1,2 +1,5 @@
 .env
 *.swp
+.build/
+/mikrotik-exporter
+/skaffold.env
