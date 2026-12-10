@@ -1,49 +1,62 @@
-name: ci
+name: Build and publish images and chart
 
 on:
+  pull_request:
   push:
-    branches:
-      - "main"
-    tags:
-      - "v*"
+    branches: [main]
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: images-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
-  docker:
+  checks:
     runs-on: ubuntu-latest
     steps:
-      -
-        name: Checkout
-        uses: actions/checkout@v3
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
         with:
-          submodules: recursive
-      -
-        name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v2
-      -
-        name: Login to Docker Hub
-        uses: docker/login-action@v2
-        with:
-          username: ${{ github.repository_owner }}
-          password: ${{ secrets.DOCKERHUB_TOKEN }}
-      -
-        name: Docker meta
-        id: meta
-        uses: docker/metadata-action@v4
-        with:
-          images: ${{ github.repository }}
-          tags: |
-            type=ref,event=branch
-            type=ref,event=pr
-            type=semver,pattern={{version}}
-            type=semver,pattern={{major}}.{{minor}}
-            type=semver,pattern={{major}}
-            type=raw,value=latest,enable=${{ github.ref == 'refs/heads/main' }}
-      -
-        name: Build and push
-        uses: docker/build-push-action@v4
-        with:
-          context: .
-          platforms: linux/amd64,linux/arm64
-          push: ${{ github.event_name != 'pull_request' }}
-          tags: ${{ steps.meta.outputs.tags }}
-          labels: ${{ steps.meta.outputs.labels }}
+          go-version-file: go.mod
+      - name: Check formatting
+        run: test -z "$(gofmt -l cmd internal)"
+      - name: Vet and test Go
+        run: |
+          go vet ./...
+          go test -race ./...
+      - name: Build without cgo
+        env:
+          CGO_ENABLED: '0'
+        run: go build ./...
+
+  image:
+    needs: checks
+    uses: codemowers/workflows/.github/workflows/oci-image.yaml@v2.3.0
+    permissions:
+      contents: read
+      packages: write
+    with:
+      image: mikrotik-exporter
+      build-args: SOURCE_REVISION=${{ github.sha }}
+
+  chart:
+    needs: image
+    uses: codemowers/workflows/.github/workflows/helm-chart.yaml@v2.3.0
+    permissions:
+      contents: read
+      packages: write
+    with:
+      images: mikrotik-exporter
+      template-args: |
+        --set imageRegistry= --set image=registry.example.com/monitoring/mikrotik-exporter:test
+        --api-versions monitoring.coreos.com/v1/Probe --set probe.targets[0]=192.0.2.1 --set probe.existingSecret=router-auth
+
+  release:
+    needs: chart
+    uses: codemowers/workflows/.github/workflows/release.yaml@v2.3.0
+    permissions:
+      contents: write

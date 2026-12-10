@@ -1,0 +1,6 @@
+apiVersion: v2
+name: mikrotik-exporter
+description: On-demand RouterOS to Prometheus protocol translator
+type: application
+# Release tags set version and appVersion when CI packages the chart.
+version: 0.1.0

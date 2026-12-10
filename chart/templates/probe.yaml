@@ -1,0 +1,37 @@
+{{- if .Values.probe.targets }}
+{{- if not (.Capabilities.APIVersions.Has "monitoring.coreos.com/v1/Probe") }}
+{{- fail "probe.targets requires the Prometheus Operator Probe CRD" }}
+{{- end }}
+apiVersion: monitoring.coreos.com/v1
+kind: Probe
+metadata:
+  name: {{ include "mikrotik-exporter.name" . }}
+  {{- with .Values.probe.labels }}
+  labels:
+    {{- range $key, $value := . }}
+    {{ $key }}: {{ $value | toString | quote }}
+    {{- end }}
+  {{- end }}
+spec:
+  module: {{ .Values.probe.module | quote }}
+  {{- with .Values.probe.interval }}
+  interval: {{ . | quote }}
+  {{- end }}
+  {{- with .Values.probe.scrapeTimeout }}
+  scrapeTimeout: {{ . | quote }}
+  {{- end }}
+  prober:
+    path: /probe
+    url: {{ printf "%s.%s.svc:%v" (include "mikrotik-exporter.name" .) .Release.Namespace .Values.service.port | quote }}
+  basicAuth:
+    username:
+      name: {{ required "probe.existingSecret is required with probe.targets" .Values.probe.existingSecret | quote }}
+      key: {{ .Values.probe.usernameKey | quote }}
+    password:
+      name: {{ .Values.probe.existingSecret | quote }}
+      key: {{ .Values.probe.passwordKey | quote }}
+  targets:
+    staticConfig:
+      static:
+        {{- toYaml .Values.probe.targets | nindent 8 }}
+{{- end }}

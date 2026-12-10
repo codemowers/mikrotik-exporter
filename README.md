@@ -135,7 +135,7 @@ It takes 2+ minutes to scrape over SNMP vs few seconds over management API.
 Also PoE status codes are not fully documented for SNMP,
 see forum post [here](https://forum.mikrotik.com/viewtopic.php?t=162423).
 
-# Development
+# Development and CI
 
 ```sh
 go vet ./...
@@ -149,11 +149,37 @@ not require a router or credentials. The implementation uses
 and [`prometheus/client_golang`](https://github.com/prometheus/client_golang)
 for metrics and HTTP exposition.
 
+CI checks formatting, vets and tests Go, and verifies a cgo-free build. The
+shared `codemowers/workflows` OCI pipeline builds and scans `linux/amd64` and
+`linux/arm64` images, including pull requests. Version tags (`v*`) publish to
+`ghcr.io/codemowers/mikrotik-exporter` with the version and commit SHA tags;
+branch builds do not publish a `latest` tag. The shared Helm workflow packages
+`chart/` as `oci://ghcr.io/codemowers/charts/mikrotik-exporter`, with the tag's
+version and the exact published image digest. The shared release workflow then
+creates the GitHub release with the chart archive and image references. For
+`v2.0.0`, the OCI chart version is `2.0.0`. Branch and PR builds validate the chart
+without publishing. The Docker Hub pipeline and Python submodule are no longer used.
+
+# Helm installation
+
+After the release pipeline publishes the chart:
+
+```sh
+helm upgrade --install mikrotik-exporter \
+  oci://ghcr.io/codemowers/charts/mikrotik-exporter \
+  --version 2.0.0 --namespace monitoring
+```
+
+A normal installation creates a Deployment and Service named after the release.
+See [chart/README.md](chart/README.md) for optional Probe configuration and runtime
+settings. The packaged chart pins the multi-architecture image by digest.
+
 # Replace an existing deployment with Skaffold
 
 The existing singleton `monitoring/mikrotik-exporter` is reused. Its Service,
 Probe, credentials, and network policy remain owned by the monitoring release.
-The manifest retains its selectors and high-availability label; existing replica
+Skaffold deploys `chart/` with `legacySelector=true` and `service.enabled=false`.
+The chart retains its selectors and high-availability label; existing replica
 and scheduling settings are preserved, with an amd64 constraint for the image.
 
 `skaffold.env` is local and ignored by Git; `skaffold.env.example` contains the
@@ -169,11 +195,15 @@ skaffold run --cleanup=false
 ```
 
 This builds one amd64 OCI image without attestations, pushes it through
-Registryless, and updates the existing Deployment. `IfNotPresent` uses the image
+Registryless, and adopts the existing Deployment into a Helm release using
+`--take-ownership`. That flag is confined to the Skaffold migration workflow;
+normal chart installation uses release-specific selectors. `IfNotPresent` uses the image
 already distributed to the nodes. Use `run`, not `dev` or `delete`: cleanup must
 not remove this existing shared Deployment. The image is replaced with the
 immutable build reference by Skaffold.
 
 The Deployment carries Argo CD ownership. A subsequent monitoring GitOps sync
 can restore the published image; for a permanent replacement update that source
-in the kube repository. No GitOps configuration is changed by this project.
+in the kube repository. No GitOps configuration is changed by this project. After adoption,
+`helm uninstall mikrotik-exporter` would delete the exporter Deployment; do not
+uninstall it as a way to undo a development rollout.

@@ -19,8 +19,27 @@ build:
           - --output=type=image,oci-mediatypes=true
           - --provenance=false
           - --sbom=false
-manifests:
-  rawYaml:
-    - deploy/deployment.yaml
 deploy:
-  kubectl: {}
+  helm:
+    flags:
+      install:
+        - --take-ownership
+      upgrade:
+        - --take-ownership
+        - --reset-values
+    releases:
+      - name: mikrotik-exporter
+        namespace: monitoring
+        chartPath: chart
+        skipBuildDependencies: true
+        wait: true
+        setValues:
+          imageRegistry: ""
+          imagePullPolicy: IfNotPresent
+          legacySelector: true
+          service.enabled: false
+          deploymentLabels.codemowers\.io/high-availability: "true"
+          podLabels.app\.kubernetes\.io/part-of: monitoring
+          nodeSelector.kubernetes\.io/arch: amd64
+        setValueTemplates:
+          image: "{{.IMAGE_FULLY_QUALIFIED_mikrotik_exporter}}"

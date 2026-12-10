@@ -1,0 +1,34 @@
+# CI pins this image to the published multi-architecture digest.
+image: mikrotik-exporter:latest
+imageRegistry: ghcr.io/codemowers
+imagePullSecrets: []
+# Optional deployment settings are omitted unless explicitly supplied.
+# replicaCount: 2
+# imagePullPolicy: IfNotPresent
+# podSecurityContext: {}
+# securityContext: {}
+nodeSelector: {}
+tolerations: []
+affinity: {}
+resources: {}
+deploymentLabels: {}
+podLabels: {}
+args: []
+env: {}
+service:
+  enabled: true
+  port: 80
+# Only for adopting the old singleton's immutable Deployment selector.
+# Requires release name mikrotik-exporter. Leave false for new installations.
+legacySelector: false
+probe:
+  # Populating targets creates a Prometheus Operator Probe. The CRD must exist.
+  targets: []
+  module: full
+  labels: {}
+  # Existing Secret in the release namespace; never packaged into the chart.
+  existingSecret: ""
+  usernameKey: username
+  passwordKey: password
+  # interval: 30s
+  # scrapeTimeout: 10s
